@@ -16,6 +16,18 @@ on:
 permissions:
   contents: write
 
+# Every panel sets plugins_errors_fatal: yes. Without it, lowlighter/metrics
+# draws "Unexpected error" inside the SVG and still reports success, so broken
+# panels never show up in CI. Later steps use `if: ${{ !cancelled() }}` so one
+# failing panel does not stop the others from refreshing, but the run still
+# ends red.
+#
+# Removed panels (Dec 2026), both broken upstream with no config workaround:
+# - habits: GitHub dropped commit lists from PushEvent payloads (Events API
+#   change, Oct 2025); the plugin still reads payload.commits and crashes.
+# - achievements: its GraphQL query still asks for Projects (classic), which
+#   GitHub sunset; the whole query now fails.
+
 jobs:
   metrics:
     runs-on: ubuntu-latest
@@ -28,6 +40,7 @@ jobs:
           user: ZinniXX004
           filename: metrics/isocalendar.svg
           base: ""
+          plugins_errors_fatal: yes
           config_timezone: Asia/Jakarta
           config_display: large
           config_padding: 6%, 8%
@@ -37,12 +50,14 @@ jobs:
       # 2. Language activity (most-used + recently-used)
       #    repositories_* widened so private repos are included in the stats
       - name: Language activity
+        if: ${{ !cancelled() }}
         uses: lowlighter/metrics@latest
         with:
           token: ${{ secrets.METRICS_TOKEN }}
           user: ZinniXX004
           filename: metrics/languages.svg
           base: ""
+          plugins_errors_fatal: yes
           config_timezone: Asia/Jakarta
           config_display: large
           config_padding: 4%, 6%
@@ -63,12 +78,14 @@ jobs:
 
       # 3. People (followers / following / stargazers)
       - name: People
+        if: ${{ !cancelled() }}
         uses: lowlighter/metrics@latest
         with:
           token: ${{ secrets.METRICS_TOKEN }}
           user: ZinniXX004
           filename: metrics/people.svg
           base: ""
+          plugins_errors_fatal: yes
           config_timezone: Asia/Jakarta
           config_display: large
           config_padding: 4%, 6%
@@ -78,53 +95,21 @@ jobs:
           plugin_people_types: followers, following, stargazers
           plugin_people_identicons: no
 
-      # 4. Recent coding habits (isolated so a failure cannot break other panels)
-      - name: Coding habits
-        uses: lowlighter/metrics@latest
-        continue-on-error: true
-        with:
-          token: ${{ secrets.METRICS_TOKEN }}
-          user: ZinniXX004
-          filename: metrics/habits.svg
-          base: ""
-          config_timezone: Asia/Jakarta
-          config_display: large
-          config_padding: 4%, 6%
-          plugin_habits: yes
-          plugin_habits_charts: yes
-          plugin_habits_charts_type: classic
-          plugin_habits_from: 100
-          plugin_habits_days: 14
-          plugin_habits_facts: yes
-          plugin_habits_trim: yes
-
-      # 5. Achievements (isolated so a failure cannot break other panels)
-      - name: Achievements
-        uses: lowlighter/metrics@latest
-        continue-on-error: true
-        with:
-          token: ${{ secrets.METRICS_TOKEN }}
-          user: ZinniXX004
-          filename: metrics/achievements.svg
-          base: ""
-          config_timezone: Asia/Jakarta
-          config_display: large
-          config_padding: 4%, 6%
-          plugin_achievements: yes
-          plugin_achievements_display: detailed
-          plugin_achievements_secrets: yes
-          plugin_achievements_threshold: C
-
   # Repository license panels.
   # plugin_licenses only works with template: repository, so one panel per repo.
-  # NOTE: plugin_licenses_setup is intentionally NOT used. It made every panel
-  # fail with "Unexpected error". Without it the panel still reports the repo
-  # license plus permissions/limitations/conditions, but dependency licenses
-  # stay at 0 dependencies.
-  # needs: metrics + max-parallel: 1 keeps commits to main sequential.
+  # Dependency scanning uses GitHub licensed. An npm project needs its
+  # node_modules installed first, otherwise licensed errors out and the panel
+  # shows "Unexpected error". So plugin_licenses_setup is set per repo through
+  # matrix.setup and stays empty for repos that need no install (a global
+  # setup command broke every panel before). Cosmic-Clash-App has no lockfile,
+  # so it uses npm install instead of npm ci, with --ignore-scripts so no
+  # package install script runs.
+  # needs: metrics + max-parallel: 1 keeps commits to main sequential;
+  # !cancelled() still runs it when a metrics panel failed.
   licenses:
     runs-on: ubuntu-latest
     needs: metrics
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -146,6 +131,7 @@ jobs:
             slug: rbc-unet
           - repo: Cosmic-Clash-App
             slug: cosmic-clash
+            setup: npm install --ignore-scripts --no-audit --no-fund
           - repo: Intro-to-Python
             slug: intro-python
           - repo: General-Methods-in-Machine-Learning-using-Python-and-R-
@@ -159,7 +145,6 @@ jobs:
     steps:
       - name: License panel for ${{ matrix.repo }}
         uses: lowlighter/metrics@latest
-        continue-on-error: true
         with:
           token: ${{ secrets.METRICS_TOKEN }}
           user: ZinniXX004
@@ -167,8 +152,10 @@ jobs:
           template: repository
           repo: ${{ matrix.repo }}
           base: ""
+          plugins_errors_fatal: yes
           config_timezone: Asia/Jakarta
           config_display: large
           config_padding: 4%, 6%
           plugin_licenses: yes
+          plugin_licenses_setup: ${{ matrix.setup }}
           plugin_licenses_ratio: yes

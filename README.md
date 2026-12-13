@@ -132,14 +132,6 @@
   <a href="https://github.com/ZinniXX004"><img src="https://raw.githubusercontent.com/ZinniXX004/ZinniXX004/main/metrics/people.svg" alt="People" width="100%" /></a>
 </p>
 
-<p>
-  <a href="https://github.com/ZinniXX004"><img src="https://raw.githubusercontent.com/ZinniXX004/ZinniXX004/main/metrics/habits.svg" alt="Recent coding habits" width="100%" /></a>
-</p>
-
-<p>
-  <a href="https://github.com/ZinniXX004"><img src="https://raw.githubusercontent.com/ZinniXX004/ZinniXX004/main/metrics/achievements.svg" alt="Achievements" width="100%" /></a>
-</p>
-
 <details>
 <summary><b>REPOSITORY LICENSES</b></summary>
 <br/>
